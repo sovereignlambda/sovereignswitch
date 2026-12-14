@@ -62,6 +62,18 @@ The binary is `target/release/sovereignswitch`. Every dependency is vendored in
 `rust-toolchain.toml` and rustup installs it on first use. A C compiler is
 needed for the TLS library.
 
+For a static binary that runs on any Linux regardless of distribution, build
+for the musl target:
+
+```bash
+$ cargo build --release --locked --target x86_64-unknown-linux-musl
+```
+
+The binary is `target/x86_64-unknown-linux-musl/release/sovereignswitch`,
+statically linked with nothing to install at runtime. This target also needs
+a musl C toolchain for the TLS library: the `musl-tools` package on Debian
+and Ubuntu, `musl` on Arch.
+
 ## Usage
 
 ```bash

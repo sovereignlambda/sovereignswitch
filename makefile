@@ -26,6 +26,9 @@ build: FORCE lint tests
 build_release: FORCE lint tests
 	cargo build --release
 
+build_static: FORCE lint tests
+	cargo build --release --locked --target x86_64-unknown-linux-musl
+
 vendor: FORCE
 	cargo vendor --versioned-dirs vendor
 
