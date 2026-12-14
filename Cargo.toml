@@ -1,0 +1,28 @@
+[package]
+name = "sovereignswitch"
+version = "0.1.0"
+description = "Dead man's switch that delivers a payload when daily check-ins stop"
+license = "MIT"
+repository = "https://github.com/sovereignlambda/sovereignswitch"
+edition = "2024"
+
+[dependencies]
+aws-lc-rs = { version = "1.20.0", default-features = false, features = ["aws-lc-sys"] }
+base64 = "0.23"
+form_urlencoded = "1.2.3"
+http-body-util = "0.1.5"
+hyper = { version = "1.13.1", features = ["http1", "server"] }
+hyper-util = { version = "0.1.22", default-features = false, features = ["tokio"] }
+lettre = { version = "0.11.26", default-features = false, features = ["smtp-transport", "builder", "rustls-no-provider", "aws-lc-rs", "webpki-roots"] }
+quick-xml = "0.42.0"
+rand = "0.10.5"
+rustls-pki-types = "1.16.0"
+serde_json = "1.0.157"
+tokio = { version = "1.0", features = ["rt", "macros", "net", "sync", "time"] }
+ureq = { version = "3.6", default-features = false, features = ["rustls"] }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
