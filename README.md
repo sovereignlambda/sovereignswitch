@@ -1,55 +1,23 @@
 # SovereignSwitch
 
+- [Description](#description)
+- [Build](#build)
+- [Usage](#usage)
+- [Check-ins](#check-ins)
+- [Activation](#activation)
+- [Discretion](#discretion)
+- [Delivery modes](#delivery-modes)
+- [Configuration](#configuration)
+- [Heartbeat passphrase](#heartbeat-passphrase)
+- [Signal delivery](#signal-delivery)
+- [Endpoints](#endpoints)
+- [Deployment](#deployment)
+
 ## Description
 
-The goal of this project is to create a dead man's switch that is capable of
-sending out the data provided to it at startup to potentially multiple
-recipients if the operator did not confirm one of the check-ins for
-`SS_ACTIVATION_THRESHOLD` days. Defaults to 7 days if unset.
-
-When the program starts, and every `SS_CHECKIN_INTERVAL_DAYS` days (daily
-unless set) at `SS_CHECKIN_TIME` after that, a
-check-in is sent containing a heartbeat link: an email to the operator address, or a Signal message to the operator
-number when a signal-cli-rest-api bridge is configured, with the email kept
-as a fallback when both are configured (see
-[Delivery modes](#delivery-modes)). The check-in also carries a best-effort
-briefing (prices for BTC, gold and silver, ZeroHedge headlines, CNBC finance
-and business headlines, Hacker News top stories); a source that fails to
-load is omitted. `SS_BRIEFING_SECTIONS` picks the sections and their order,
-and `SS_BRIEFING_TICKERS` the prices. The link opens a form that asks for
-the heartbeat passphrase; submitting the right one registers the heartbeat
-and defers the switch. Opening a check-in, or its link, without entering the
-passphrase registers nothing, so the link alone is not enough (see
-[Heartbeat passphrase](#heartbeat-passphrase)).
-If no heartbeat arrives within the threshold, the payload file is
-delivered to every recipient exactly once, on each configured channel:
-email, Signal, or both. Check-ins keep going after activation and then show
-an "ACTIVATED at" banner, and the operator also receives a one-off
-activation notice on each configured channel. Activation is one-way: a
-heartbeat after it does not stop delivery to recipients still pending, and
-only a restart re-arms the switch.
-
-Every check-in also shows where the switch stands: the time of the last
-heartbeat (`Last confirmed`), the whole days remaining (rounded down, so `0`
-means less than a day) and the exact activation time in UTC (`Deadline`).
-Within `SS_WARNING_WINDOW_DAYS` of activation it carries a warning banner.
-When fewer days remain than `SS_CHECKIN_INTERVAL_DAYS` (less than a day, for
-daily check-ins) the banner shows whatever the window, and says that this is
-the last check-in before the deadline. The threshold is checked hourly, so
-the switch fires within an hour of that time.
-
-Nothing the program sends names it or says what it is for. A check-in reads
-"Checking in. Click to confirm." above a countdown to a deadline, the
-operator's notice says "Activated. Delivery to recipients is under way.",
-and recipients get the file with "This file is being delivered to you as
-arranged." Mail comes from the bare sender address with no display name, and
-the server does not give its host name when it hands mail over (the mail
-provider may still record its IP address in the headers). So tell your
-recipients beforehand what to expect and from which address or number: the
-message itself will not explain it.
-
-The program never encrypts anything: the payload file is attached verbatim,
-so encrypt it yourself (e.g. with GPG) before starting the program.
+SovereignSwitch is a dead man's switch: it holds a file given at startup and
+delivers it to one or more recipients if the operator does not confirm a
+check-in within `SS_ACTIVATION_THRESHOLD` days. The default is 7.
 
 ## Build
 
@@ -90,6 +58,59 @@ startup. The file is read once, at startup.
 meaning and the default of each; so does running it with no file, after the
 error.
 
+## Check-ins
+
+A check-in goes out when the program starts and every
+`SS_CHECKIN_INTERVAL_DAYS` days (daily unless set) at `SS_CHECKIN_TIME`, to
+the operator by email or Signal (see [Delivery modes](#delivery-modes)). It
+carries three things:
+
+- A heartbeat link. It opens a form that asks for the heartbeat passphrase;
+  submitting the right one registers the heartbeat and defers the switch.
+  Opening a check-in, or its link, without entering the passphrase registers
+  nothing, so the link alone is not enough (see
+  [Heartbeat passphrase](#heartbeat-passphrase)).
+- A best-effort briefing: prices (BTC, gold and silver by default),
+  ZeroHedge headlines, CNBC finance and business headlines, and Hacker News
+  top stories. A source that fails to load is omitted;
+  `SS_BRIEFING_SECTIONS` picks the sections and their order, and
+  `SS_BRIEFING_TICKERS` the prices.
+- The state of the switch: the time of the last heartbeat (`Last confirmed`),
+  the whole days remaining (rounded down, so `0` means less than a day) and
+  the exact activation time in UTC (`Deadline`). The check-in carries a
+  warning banner within `SS_WARNING_WINDOW_DAYS` of activation, or when
+  fewer days remain than `SS_CHECKIN_INTERVAL_DAYS` (with the daily default,
+  less than a day); when the latter happens the banner adds that this is the
+  last check-in.
+
+The threshold is checked hourly, so the switch fires within an hour of the
+deadline.
+
+## Activation
+
+If no heartbeat arrives within the threshold, the payload file is delivered
+to every recipient exactly once, on each configured channel: email, Signal,
+or both. Check-ins keep going after activation and then show an "ACTIVATED
+at" banner, and the operator also receives a one-off activation notice on
+each configured channel. Activation is one-way: a heartbeat after it does
+not stop delivery to recipients still pending, and only a restart re-arms
+the switch.
+
+## Discretion
+
+Nothing the program sends names it or says what it is for. A check-in reads
+"Checking in. Click to confirm." above a countdown to a deadline, the
+operator's notice says "Activated. Delivery to recipients is under way.",
+and recipients get the file with "This file is being delivered to you as
+arranged." Mail comes from the bare sender address with no display name, and
+the server does not give its host name when it hands mail over (the mail
+provider may still record its IP address in the headers). So tell your
+recipients beforehand what to expect and from which address or number: the
+message itself will not explain it.
+
+The program never encrypts anything: the payload file is attached verbatim,
+so encrypt it yourself (e.g. with GPG) before starting the program.
+
 ## Delivery modes
 
 Each delivery channel is switched on by setting its three variables:
@@ -126,28 +147,62 @@ All configuration is via environment variables:
 | `SS_OPERATOR_EMAIL`        | no       | -                        | Address that receives the email check-in and the activation notice. Defaults to `SS_SENDER_EMAIL`. |
 | `SS_EMAIL_RECIPIENTS`      | email    | -                        | Comma-separated email addresses that receive the payload on activation. |
 | `SS_SENDER_EMAIL_PASSWORD` | email    | -                        | SMTP password (or app password) for the sender.      |
-| `SS_ACTIVATION_THRESHOLD`  | no       | `7`                      | Days without a heartbeat before the switch fires. Must be at least `SS_CHECKIN_INTERVAL_DAYS`, and should be longer: when the two are equal (`1` with daily check-ins, say) a check-in can arrive with almost no time left, and a warning is logged at startup. |
-| `SS_CHECKIN_INTERVAL_DAYS` | no       | `1`                      | Days between check-ins: `7` for weekly, `30` for monthly. Counted from the start, so the next check-in goes out at the Nth `SS_CHECKIN_TIME` after it. Cannot be longer than `SS_ACTIVATION_THRESHOLD`. |
-| `SS_CHECKIN_TIME`          | no       | `08:00`                  | Time of day (`HH:MM`, 24h, UTC) for the check-in. A check-in is also sent at every start, whatever the time. |
-| `SS_BIND_ADDRESS`          | no       | `127.0.0.1`              | Address the HTTP server listens on. The default is loopback only, for a reverse proxy on the same host; `0.0.0.0` listens on every interface. |
+| `SS_ACTIVATION_THRESHOLD`  | no       | `7`                      | Days without a heartbeat before the switch fires.    |
+| `SS_CHECKIN_INTERVAL_DAYS` | no       | `1`                      | Days between check-ins: `7` for weekly, `30` for monthly. |
+| `SS_CHECKIN_TIME`          | no       | `08:00`                  | Time of day (`HH:MM`, 24h, UTC) for the check-in.    |
+| `SS_BIND_ADDRESS`          | no       | `127.0.0.1`              | Address the HTTP server listens on.                  |
 | `SS_BIND_PORT`             | no       | `6969`                   | Port the HTTP server listens on.                     |
-| `SS_PUBLIC_URL`            | no       | `http://localhost:6969`  | Base URL of the heartbeat link in check-ins. Must be reachable from wherever you open check-ins, and should be `https://`; a warning is logged at startup when unset, or when it is plain `http://` to another host. The default follows `SS_BIND_PORT`. |
-| `SS_SMTP_HOST`             | no       | `smtp.gmail.com`         | SMTP server host name or IP address, without a scheme or port. |
-| `SS_SMTP_PORT`             | no       | `465`                    | SMTP port; the connection always uses implicit TLS (e.g. `465`). Ports expecting STARTTLS (e.g. `587`) are not supported. |
+| `SS_PUBLIC_URL`            | no       | `http://localhost:6969`  | Base URL of the heartbeat link in check-ins.         |
+| `SS_SMTP_HOST`             | no       | `smtp.gmail.com`         | SMTP server host name or IP address.                 |
+| `SS_SMTP_PORT`             | no       | `465`                    | SMTP port; always implicit TLS.                      |
 | `SS_WARNING_WINDOW_DAYS`   | no       | `2`                      | Days before activation at which the check-in (email or Signal) shows a pre-activation warning banner. |
 | `SS_SIGNAL_API_URL`        | Signal   | -                        | Base URL of the signal-cli-rest-api bridge (e.g. `http://localhost:9922`). |
-| `SS_SIGNAL_API_USER`       | no       | -                        | Username for HTTP basic auth when the bridge requires it. Must be set together with `SS_SIGNAL_API_PASSWORD`. |
-| `SS_SIGNAL_API_PASSWORD`   | no       | -                        | Password matching `SS_SIGNAL_API_USER`. Setting only one of the two is a fatal error at startup. |
-| `SS_SIGNAL_FROM_NUMBER`    | Signal   | -                        | Signal account phone number (E.164, e.g. `+15551234567`) that sends check-in and activation messages. |
-| `SS_SIGNAL_RECIPIENTS`     | Signal   | -                        | Comma-separated Signal destinations that receive the payload on activation: phone numbers (E.164) and/or group IDs (`group.<id>`, copied whole from the bridge's group list). Anything else, a group ID cut short included, is a fatal error at startup. |
-| `SS_SIGNAL_OPERATOR_NUMBER` | no       | -                        | Signal number (E.164) that receives the Signal check-in and the activation notification. Defaults to `SS_SIGNAL_FROM_NUMBER`. |
+| `SS_SIGNAL_API_USER`       | no       | -                        | Username for HTTP basic auth when the bridge requires it. |
+| `SS_SIGNAL_API_PASSWORD`   | no       | -                        | Password matching `SS_SIGNAL_API_USER`.              |
+| `SS_SIGNAL_FROM_NUMBER`    | Signal   | -                        | Signal account phone number (E.164) that sends check-in and activation messages. |
+| `SS_SIGNAL_RECIPIENTS`     | Signal   | -                        | Comma-separated Signal destinations that receive the payload on activation. |
+| `SS_SIGNAL_OPERATOR_NUMBER` | no       | -                        | Signal number (E.164) that receives the check-in and the activation notice. Defaults to `SS_SIGNAL_FROM_NUMBER`. |
 | `SS_SIGNAL_CHECKIN_FALLBACK_HOURS` | no       | `2`                      | Hours (`1` to `23`) after a Signal check-in at which the email check-in goes out if no heartbeat has arrived since it. Only used when both channels are enabled. |
 | `SS_HEARTBEAT_PASSPHRASE_HASH` | yes      | -                        | SHA-256 hash (64 hex characters) of the passphrase that the heartbeat form asks for; see [Heartbeat passphrase](#heartbeat-passphrase). |
-| `SS_BRIEFING_SECTIONS`     | no       | `prices,zerohedge,cnbcfinance,cnbcbusiness,hn` | Comma-separated briefing sections to include in the check-in, in the order given, each at most once: `prices`, `zerohedge`, `cnbcfinance`, `cnbcbusiness`, `hn`. `none` turns the briefing off. |
-| `SS_BRIEFING_TICKERS`      | no       | `BTC:BTC-USD,Gold:GC=F,Silver:SI=F` | Up to 20 comma-separated Yahoo Finance symbols for the `prices` section, each optionally as `Label:SYMBOL` (a bare symbol is its own label): crypto (`ETH-USD`), stocks (`AAPL`), indices (`^GSPC`), futures (`GC=F`), FX (`EURUSD=X`). Each price shows to the decimals Yahoo quotes it in. Symbols are not looked up at startup; one that Yahoo does not know is left out of the check-in. |
+| `SS_BRIEFING_SECTIONS`     | no       | `prices,zerohedge,cnbcfinance,cnbcbusiness,hn` | Comma-separated briefing sections to include in the check-in, in the order given; `none` turns the briefing off. |
+| `SS_BRIEFING_TICKERS`      | no       | `BTC:BTC-USD,Gold:GC=F,Silver:SI=F` | Yahoo Finance symbols for the `prices` section.      |
 
 "email" and "Signal" in the Required column mean the variable is one of the
 three that enable that channel (see [Delivery modes](#delivery-modes)).
+
+Details on individual variables:
+
+- `SS_ACTIVATION_THRESHOLD` must be at least `SS_CHECKIN_INTERVAL_DAYS`, and
+  should be longer: when the two are equal (`1` with daily check-ins, say) a
+  check-in can arrive with almost no time left, and a warning is logged at
+  startup.
+- `SS_CHECKIN_INTERVAL_DAYS` is counted from the start, so the next check-in
+  goes out at the Nth `SS_CHECKIN_TIME` after it. It cannot be longer than
+  `SS_ACTIVATION_THRESHOLD`.
+- A check-in is also sent at every start, whatever the time.
+- `SS_BIND_ADDRESS` defaults to loopback only, for a reverse proxy on the
+  same host; `0.0.0.0` listens on every interface.
+- `SS_PUBLIC_URL` must be reachable from wherever you open check-ins, and
+  should be `https://`; a warning is logged at startup when it is unset, or
+  when it is plain `http://` to another host. The default follows
+  `SS_BIND_PORT`.
+- `SS_SMTP_HOST` takes a host name or IP address, without a scheme or port.
+- `SS_SMTP_PORT` expects a port using implicit TLS (e.g. `465`); ports
+  expecting STARTTLS (e.g. `587`) are not supported.
+- `SS_SIGNAL_API_USER` and `SS_SIGNAL_API_PASSWORD` must be set together;
+  setting only one of the two is a fatal error at startup.
+- `SS_SIGNAL_FROM_NUMBER` is the account's own number in E.164, e.g.
+  `+15551234567`.
+- `SS_SIGNAL_RECIPIENTS` takes phone numbers (E.164) and/or group IDs
+  (`group.<id>`, copied whole from the bridge's group list). Anything else,
+  a group ID cut short included, is a fatal error at startup.
+- `SS_BRIEFING_SECTIONS` names each section at most once.
+- `SS_BRIEFING_TICKERS` takes up to 20 comma-separated symbols, each
+  optionally as `Label:SYMBOL` (a bare symbol is its own label): crypto
+  (`ETH-USD`), stocks (`AAPL`), indices (`^GSPC`), futures (`GC=F`), FX
+  (`EURUSD=X`). Each price shows to the decimals Yahoo quotes it in.
+  Symbols are not looked up at startup; one that Yahoo does not know is left
+  out of the check-in.
 
 An unset or blank variable uses its default, except
 `SS_HEARTBEAT_PASSPHRASE_HASH`, which has none and must be set. A variable
