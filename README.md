@@ -12,6 +12,7 @@
 - [Signal delivery](#signal-delivery)
 - [Endpoints](#endpoints)
 - [Deployment](#deployment)
+- [Docker deployment](#docker-deployment)
 
 ## Description
 
@@ -491,3 +492,52 @@ Notes:
   the request line whenever a request fails.
 - A check-in counts only when its link is opened and the passphrase
   submitted.
+
+## Docker deployment
+
+The repo carries a multi-stage `Dockerfile` and a hardened
+`docker-compose.yml` as an alternative to the systemd unit above.
+
+The build stage compiles the static musl binary from the vendored
+dependencies — the build needs no network. The runtime is
+`gcr.io/distroless/static:nonroot`: no shell, no package manager, and a
+nonroot user. The binary carries its TLS root certificates, so the image
+needs no CA bundle, and the host needs nothing installed beyond Docker.
+
+```bash
+$ docker build -t sovereignswitch .
+```
+
+Version tags push the image to Docker Hub as `sovereignlambda/sovereignswitch`
+(`:<version>` and `:latest`), and publish the static musl binary with its
+SHA-256 checksum as a GitHub release, both only after the full CI run passes.
+To deploy a published image instead of 
+building on the host, replace the `build: .` line in the
+compose file with `image: sovereignlambda/sovereignswitch:<version>`.
+
+The compose file applies the same hardening the systemd unit does: a
+throwaway nonroot user (uid 65534), read-only filesystem with a `tmpfs`
+`/tmp`, all capabilities dropped, `no-new-privileges`, no core dumps, the
+payload mounted read-only, `restart: always`, and the HTTP server published
+on `127.0.0.1:6969` only, so a reverse proxy on the host reaches it exactly
+as in the systemd setup. It reads the same `/etc/sovereignswitch/env` file
+and adds `SS_BIND_ADDRESS=0.0.0.0` on top of it: inside the container the
+server must listen on every interface for the published port to work, and
+exposure is decided by the port mapping, not by the program. Never publish
+the port on `0.0.0.0`.
+
+Two differences from the systemd unit:
+
+- The payload must be readable by uid 65534 instead of arriving through
+  `LoadCredential`: `sudo chown 65534:65534 payload.gpg` and `sudo chmod
+  400 payload.gpg`. There is no ~1 MB credentials cap here — the program's
+  own 18 MB limit applies.
+- There is no `SystemCallFilter`; Docker's default seccomp profile and the
+  dropped capabilities carry that role instead.
+
+Run `sudo docker compose up -d --build` from the directory holding the
+compose file (it references absolute host paths), or `docker save` an image
+built elsewhere and `docker load` it on the host. Everything in
+[Deployment](#deployment) applies unchanged: state is in-memory only, every
+start sends a check-in and resets the threshold clock, and `/health` is the
+endpoint to monitor.

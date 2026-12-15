@@ -1,0 +1,31 @@
+services:
+  sovereignswitch:
+    build: .
+    image: sovereignswitch:latest
+    container_name: sovereignswitch
+    restart: always
+    env_file:
+      - /etc/sovereignswitch/env
+    environment:
+      SS_BIND_ADDRESS: 0.0.0.0
+    user: "65534:65534"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    ulimits:
+      core: 0
+    ports:
+      - "127.0.0.1:6969:6969"
+    volumes:
+      - /opt/sovereignswitch/payload.gpg:/payload.gpg:ro
+    command:
+      - /payload.gpg
+    logging:
+      driver: json-file
+      options:
+        max-size: "1m"
+        max-file: "3"
